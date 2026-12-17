@@ -1,6 +1,6 @@
 // CocoaBuy service worker: lets the app open without internet.
 // index.html is always fetched from the network first, so updates arrive automatically.
-const V = 'cocoabuy-v96';
+const V = 'cocoabuy-v97';
 const CORE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 const FB = ['app','auth','firestore'].map(n => 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '-compat.js');
