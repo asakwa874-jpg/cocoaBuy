@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded',function(){document.body.appendChil
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CocoaBuy">
-<title>CocoaBuy Cameroon V9.6</title>
+<title>CocoaBuy Cameroon V9.7</title>
 <style>
 :root{--green:#245b38;--green2:#367b4d;--cream:#f5f4ed;--ink:#1e2b22;--muted:#66736a;--line:#dce4dc;--white:#fff;--red:#a33b32}
 *{box-sizing:border-box}body{margin:0;background:var(--cream);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink)}
@@ -136,7 +136,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
 </div></div>
 
 <div id="appRoot" style="display:none">
-<header><h1>🌱 CocoaBuy Cameroon V9.6</h1><p>Buying records • Farmer balances • Agent control • Cloud backup</p></header>
+<header><h1>🌱 CocoaBuy Cameroon V9.7</h1><p>Buying records • Farmer balances • Agent control • Cloud backup</p></header>
 <nav id="tabs">
 <button class="active" data-tab="home">Dashboard</button><button data-tab="result">Result</button><button data-tab="profit">Profit</button><button data-tab="purchase">New purchase</button><button data-tab="farmers">Farmers</button><button data-tab="payments">Payments</button><button data-tab="loans">Loans</button><button data-tab="agents">Agents</button><button data-tab="deliveries">Sales</button><button data-tab="expenses">Expenses</button><button data-tab="reports">Reports</button><button data-tab="settings">Settings</button>
 </nav>
@@ -370,7 +370,7 @@ function addFarmer(){let name=fName.value.trim();if(!name)return alert('Enter th
 function addPurchaseRow(){
  const tr=document.createElement('tr');
  tr.innerHTML=`<td><input class="row-seller seller" placeholder="Seller name"></td>
- <td><input class="row-weight" type="number" min="0" step="0.01" placeholder="kg" oninput="updateEntryTotal()"></td>
+ <td style="min-width:120px"><input class="row-weight" type="number" min="0" step="0.01" placeholder="kg" oninput="weightTyped(this)"><button type="button" class="secondary row-bags" style="width:100%;margin-top:4px;padding:7px" onclick="openBags(this)">+ Bags</button></td>
  <td><input class="row-price" type="number" min="0" step="1" placeholder="FCFA" oninput="updateEntryTotal()"></td>
  <td><input class="row-paid" type="number" min="0" step="1" placeholder="FCFA"></td>
  <td><select class="row-agent"><option value="">Owner</option>${db.agents.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></td>
@@ -378,6 +378,34 @@ function addPurchaseRow(){
  <td class="table-total row-total">0</td><td><button class="danger" onclick="this.closest('tr').remove();updateEntryTotal()">×</button></td>`;
  purchaseRows.appendChild(tr);
 }
+// V9.7: weigh cocoa bag by bag
+function bagSum(a){return Math.round(a.reduce((s,v)=>s+v,0)*100)/100}
+function openBags(btn){
+ const tr=btn.closest('tr'),old=tr.dataset.bags?JSON.parse(tr.dataset.bags):[];
+ cbModal(`<h3>Weigh the bags</h3><div id="bagList" style="max-height:45vh;overflow:auto"></div><button type="button" class="secondary" style="width:100%;margin-top:8px" onclick="addBag()">+ Add bag</button><p id="bagTotal" class="table-total" style="font-size:18px"></p><button type="button" class="primary" id="bagDone">Done</button><div class="actions"><button type="button" class="secondary" onclick="cbClose()">Cancel</button></div>`);
+ (old.length?old:['']).forEach(v=>addBag(v));
+ document.getElementById('bagDone').onclick=()=>{
+  const bags=readBags(),w=tr.querySelector('.row-weight');
+  if(bags.length){tr.dataset.bags=JSON.stringify(bags);w.value=bagSum(bags)}else if(tr.dataset.bags){delete tr.dataset.bags;w.value=''}
+  btn.textContent=bags.length?bags.length+' bag(s) ✎':'+ Bags';
+  cbClose();updateEntryTotal();
+ };
+}
+function addBag(v){
+ const list=document.getElementById('bagList'),d=document.createElement('div');
+ d.className='row';d.style.marginBottom='6px';
+ d.innerHTML=`<b class="bag-no" style="min-width:58px"></b><input type="number" class="bag-kg" min="0" step="0.01" inputmode="decimal" enterkeyhint="next" placeholder="kg"><button type="button" class="danger">×</button>`;
+ const i=d.querySelector('input');i.value=v??'';i.oninput=bagTotals;
+ i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const n=d.nextElementSibling;n?n.querySelector('input').focus():addBag()}};
+ d.querySelector('button').onclick=()=>{d.remove();bagTotals()};
+ list.appendChild(d);bagTotals();if(v===undefined)i.focus();
+}
+function readBags(){return [...document.querySelectorAll('#bagList .bag-kg')].map(i=>+i.value).filter(v=>v>0)}
+function bagTotals(){
+ document.querySelectorAll('#bagList .bag-no').forEach((b,n)=>b.textContent='Bag '+(n+1));
+ const a=readBags();document.getElementById('bagTotal').textContent=a.length+' bag(s) • '+kg(bagSum(a));
+}
+function weightTyped(input){const tr=input.closest('tr');delete tr.dataset.bags;tr.querySelector('.row-bags').textContent='+ Bags';updateEntryTotal()}
 function updateEntryTotal(){
  let sum=0;
  document.querySelectorAll('#purchaseRows tr').forEach(tr=>{
@@ -409,7 +437,7 @@ async function savePurchaseRows(){
   if(!farmer||!(weight>0&&price>0)){alert('Complete seller name, weight and price on every filled row.');return}
   let total=weight*price;if(paid>total){alert('Amount paid cannot be higher than the total for '+farmer+'.');return}
   let agentId=tr.querySelector('.row-agent').value;
-  ready.push({id:Date.now()+ready.length,date:pDate.value||today(),agentId,agent:(db.agents.find(a=>String(a.id)===String(agentId))||{}).name||'Owner / not assigned',farmer,weight,price,total,paid,location:tr.querySelector('.row-location').value.trim(),note:''});
+  ready.push({id:Date.now()+ready.length,date:pDate.value||today(),agentId,agent:(db.agents.find(a=>String(a.id)===String(agentId))||{}).name||'Owner / not assigned',farmer,weight,price,total,paid,location:tr.querySelector('.row-location').value.trim(),note:'',...(tr.dataset.bags?{bags:JSON.parse(tr.dataset.bags)}:{})});
  }
  if(!ready.length){alert('Enter at least one purchase.');return}
  const pending={};
@@ -443,12 +471,12 @@ expenseList.innerHTML=db.expenses.length?db.expenses.map(e=>`<div class="item ro
 renderFarmerHistory();renderPaymentList();renderDeliveryList();renderAgentCash();fillAgentSelectors();renderProfit();stockBought.textContent=kg(db.purchases.reduce((a,p)=>a+(+p.weight||0),0));stockDelivered.textContent=kg(db.deliveries.reduce((a,d)=>a+(+d.weight||0),0));stockBalance.textContent=kg(pfStats().expStock);renderLoans();renderStockCount();renderResult();
 
 balance=value-paid;rBalance.textContent=money(balance);}
-function purchaseHTML(p){return `<div class="item"><div class="row"><b>${esc(p.farmer)}</b><span class="amount">${money(p.total)}</span></div><p>${kg(p.weight)} × ${money(p.price).replace(' FCFA','')}</p><p class="muted">Agent: ${esc(p.agent||'Owner / not assigned')}</p><p class="muted">${esc(p.date)} ${p.location?' • '+esc(p.location):''}</p><p class="muted">Paid: ${money(paidTotal(p))} | Balance: ${money(pBal(p))}</p>${p.note?`<p class="muted">${esc(p.note)}</p>`:''}<div class="actions no-print"><button class="secondary" onclick="printReceipt(${p.id})">Print receipt</button><button class="secondary" onclick="editPurchase(${p.id})">Edit</button><button class="danger" onclick="removePurchase(${p.id})">Delete record</button></div></div>`}
+function purchaseHTML(p){return `<div class="item"><div class="row"><b>${esc(p.farmer)}</b><span class="amount">${money(p.total)}</span></div><p>${kg(p.weight)} × ${money(p.price).replace(' FCFA','')}</p>${p.bags?`<p class="muted">${p.bags.length} bag(s): ${p.bags.join(' + ')} kg</p>`:''}<p class="muted">Agent: ${esc(p.agent||'Owner / not assigned')}</p><p class="muted">${esc(p.date)} ${p.location?' • '+esc(p.location):''}</p><p class="muted">Paid: ${money(paidTotal(p))} | Balance: ${money(pBal(p))}</p>${p.note?`<p class="muted">${esc(p.note)}</p>`:''}<div class="actions no-print"><button class="secondary" onclick="printReceipt(${p.id})">Print receipt</button><button class="secondary" onclick="editPurchase(${p.id})">Edit</button><button class="danger" onclick="removePurchase(${p.id})">Delete record</button></div></div>`}
 function printReceipt(id){
  let p=db.purchases.find(x=>x.id===id);if(!p)return;
  let business=esc(db.settings.name||'CocoaBuy Cameroon');
  let w=window.open('','_blank','width=700,height=750');if(!w){alert('Allow pop-ups to print the receipt.');return}
- w.document.write(`<html><head><title>Purchase receipt</title><style>body{font:15px Arial;padding:30px;color:#222}.box{max-width:620px;margin:auto;border:1px solid #bbb;padding:24px}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td{padding:10px;border-bottom:1px solid #ddd}.right{text-align:right}.small{color:#555;font-size:12px;margin-top:30px}</style></head><body><div class="box"><h2>${business}</h2><h3 style="text-align:center">COCOA PURCHASE RECEIPT</h3><p>Receipt No: CB-${p.id}</p><p>Date: ${esc(p.date)}</p><table><tr><td>Farmer / seller</td><td class="right">${esc(p.farmer)}</td></tr><tr><td>Buying agent</td><td class="right">${esc(p.agent||'Owner')}</td></tr><tr><td>Village / location</td><td class="right">${esc(p.location||'-')}</td></tr><tr><td>Weight</td><td class="right">${kg(p.weight)}</td></tr><tr><td>Price per kg</td><td class="right">${money(p.price)}</td></tr><tr><td><b>Total purchase value</b></td><td class="right"><b>${money(p.total)}</b></td></tr><tr><td>Amount paid</td><td class="right">${money(paidTotal(p))}</td></tr><tr><td>Balance outstanding</td><td class="right">${money(pBal(p))}</td></tr></table><p class="small">Seller signature: ____________________ &nbsp;&nbsp; Buyer signature: ____________________</p><p class="small">Thank you for your cocoa sale.</p></div><script>window.onload=()=>window.print()<\/script></body></html>`);
+ w.document.write(`<html><head><title>Purchase receipt</title><style>body{font:15px Arial;padding:30px;color:#222}.box{max-width:620px;margin:auto;border:1px solid #bbb;padding:24px}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td{padding:10px;border-bottom:1px solid #ddd}.right{text-align:right}.small{color:#555;font-size:12px;margin-top:30px}</style></head><body><div class="box"><h2>${business}</h2><h3 style="text-align:center">COCOA PURCHASE RECEIPT</h3><p>Receipt No: CB-${p.id}</p><p>Date: ${esc(p.date)}</p><table><tr><td>Farmer / seller</td><td class="right">${esc(p.farmer)}</td></tr><tr><td>Buying agent</td><td class="right">${esc(p.agent||'Owner')}</td></tr><tr><td>Village / location</td><td class="right">${esc(p.location||'-')}</td></tr>${p.bags?`<tr><td>Number of bags</td><td class="right">${p.bags.length}</td></tr><tr><td>Bag weights (kg)</td><td class="right">${p.bags.map((v,i)=>(i+1)+') '+v).join(' &nbsp; ')}</td></tr>`:''}<tr><td>Weight</td><td class="right">${kg(p.weight)}</td></tr><tr><td>Price per kg</td><td class="right">${money(p.price)}</td></tr><tr><td><b>Total purchase value</b></td><td class="right"><b>${money(p.total)}</b></td></tr><tr><td>Amount paid</td><td class="right">${money(paidTotal(p))}</td></tr><tr><td>Balance outstanding</td><td class="right">${money(pBal(p))}</td></tr></table><p class="small">Seller signature: ____________________ &nbsp;&nbsp; Buyer signature: ____________________</p><p class="small">Thank you for your cocoa sale.</p></div><script>window.onload=()=>window.print()<\/script></body></html>`);
  w.document.close();
 }
 function dailyData(date){
@@ -605,7 +633,7 @@ function renderAgentCash(){let el=document.getElementById('agentCashSummary');if
 function addDelivery(){let weight=+dWeight.value;if(!(weight>0))return alert('Enter a valid delivered weight.');db.deliveries.unshift({id:Date.now(),date:dDate.value||today(),agentId:dAgent.value,agent:(db.agents.find(a=>String(a.id)===String(dAgent.value))||{}).name||'Owner',store:dStore.value.trim(),weight,price:+dPrice.value||0,note:dNote.value.trim()});dWeight.value='';dNote.value='';save();alert('Delivery recorded.');}
 function renderDeliveryList(){let el=document.getElementById('deliveryList');if(!el)return;el.innerHTML=db.deliveries.length?db.deliveries.map(d=>`<div class="item"><div class="row"><b>${kg(d.weight)} — ${esc(d.store||'Receiving store not named')}</b><span class="muted">${esc(d.date)}</span></div><p class="muted">Agent: ${esc(d.agent)} ${d.note?'• '+esc(d.note):''}</p><p class="muted">${+d.price>0?'Sold at '+money(d.price)+'/kg = '+money(d.weight*d.price):'No selling price yet'}</p><div class="actions"><button class="secondary" onclick="setDeliveryPrice(${d.id})">${+d.price>0?'Change price':'Set price'}</button><button class="danger" onclick="deleteDelivery(${d.id})">Delete</button></div></div>`).join(''):'<div class="empty">No deliveries recorded.</div>';}
 function deleteDelivery(id){if(confirm('Delete this delivery record?')){db.deliveries=db.deliveries.filter(d=>d.id!==id);save()}}
-function editPurchase(id){let p=db.purchases.find(x=>x.id===id);if(!p)return;let farmer=prompt('Farmer / seller name:',p.farmer);if(farmer===null)return;let weight=Number(prompt('Weight in kg:',p.weight));if(!(weight>0))return alert('Invalid weight.');let price=Number(prompt('Price per kg:',p.price));if(!(price>0))return alert('Invalid price.');let paid=Number(prompt('Amount paid at the time of purchase (later payments are kept separately):',p.paid));if(!(paid>=0&&paid+payLinked(p.id)<=weight*price))return alert('Invalid amount. Paid cannot be more than the total, counting later payments already recorded.');p.farmer=farmer.trim();p.weight=weight;p.price=price;p.total=weight*price;p.paid=paid;db.payments.forEach(x=>{if(String(x.purchaseId)===String(p.id))x.farmer=p.farmer});save();}
+function editPurchase(id){let p=db.purchases.find(x=>x.id===id);if(!p)return;let farmer=prompt('Farmer / seller name:',p.farmer);if(farmer===null)return;let weight=Number(prompt('Weight in kg:',p.weight));if(!(weight>0))return alert('Invalid weight.');let price=Number(prompt('Price per kg:',p.price));if(!(price>0))return alert('Invalid price.');let paid=Number(prompt('Amount paid at the time of purchase (later payments are kept separately):',p.paid));if(!(paid>=0&&paid+payLinked(p.id)<=weight*price))return alert('Invalid amount. Paid cannot be more than the total, counting later payments already recorded.');p.farmer=farmer.trim();if(weight!==p.weight)delete p.bags;p.weight=weight;p.price=price;p.total=weight*price;p.paid=paid;db.payments.forEach(x=>{if(String(x.purchaseId)===String(p.id))x.farmer=p.farmer});save();}
 
 // ===================== V8: login, subscription, cloud backup, admin =====================
 function fbConfig(){
@@ -918,7 +946,7 @@ function removePurchase(id){
 }
 function removeExpense(id){if(confirm('Delete this expense?')){db.expenses=db.expenses.filter(x=>x.id!==id);save()}}
 function removeFarmer(id){if(confirm('Delete this farmer? Existing purchase records will remain.')){db.farmers=db.farmers.filter(x=>x.id!==id);save()}}
-function downloadCSV(){let rows=[['Date','Agent','Farmer','Location','Weight kg','Price per kg','Total FCFA','Paid at purchase FCFA','Later payments FCFA','Balance FCFA','Notes'],...db.purchases.map(p=>[p.date,p.agent||'Owner',p.farmer,p.location,p.weight,p.price,p.total,p.paid,payLinked(p.id),pBal(p),p.note])];let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));a.download='cocoabuy-purchases.csv';a.click();URL.revokeObjectURL(a.href)}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='cocoabuy-v5-backup.json';a.click();URL.revokeObjectURL(a.href)}
+function downloadCSV(){let rows=[['Date','Agent','Farmer','Location','Weight kg','Price per kg','Total FCFA','Paid at purchase FCFA','Later payments FCFA','Balance FCFA','Notes','Bags','Bag weights kg'],...db.purchases.map(p=>[p.date,p.agent||'Owner',p.farmer,p.location,p.weight,p.price,p.total,p.paid,payLinked(p.id),pBal(p),p.note,p.bags?p.bags.length:'',p.bags?p.bags.join(' + '):''])];let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));a.download='cocoabuy-purchases.csv';a.click();URL.revokeObjectURL(a.href)}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='cocoabuy-v5-backup.json';a.click();URL.revokeObjectURL(a.href)}
 function restore(ev){let file=ev.target.files[0];if(!file)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!Array.isArray(d.farmers)||!Array.isArray(d.purchases)||!Array.isArray(d.expenses))throw 0;if(confirm('Replace the current app records with this backup?')){db=d;db.payments=db.payments||[];db.agentFunds=db.agentFunds||[];db.deliveries=db.deliveries||[];save();alert('Backup restored.')}}catch(e){alert('This backup file is not valid.')}};r.readAsText(file);ev.target.value=''}
 // V6: profit tracker and international price alerts
 const INTL_URL='https://cocoabuy-cameroon.vercel.app/api/cocoa';
